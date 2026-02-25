@@ -1,0 +1,153 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  STUDENT
+  VENDOR
+  FARMER
+  RIDER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  PREPARING
+  RIDER_ASSIGNED
+  PICKED_UP
+  EN_ROUTE
+  DELIVERED
+  COMPLETED
+  CANCELLED
+}
+
+enum HealthTipCategory {
+  nutrition
+  hydration
+  exercise
+  mental
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  password        String
+  name            String
+  role            Role      @default(STUDENT)
+  walletBalance   Float     @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  products        Product[] @relation("VendorProducts")
+  farmerProducts  FarmerProduct[]
+  orders          Order[]   @relation("StudentOrders")
+  vendorOrders    Order[]   @relation("VendorOrders")
+  riderOrders     Order[]   @relation("RiderOrders")
+  reminders       StudentReminder[]
+  presence        PresenceStatus?
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  price       Float
+  images      String[]
+  vendorId    String
+  vendor      User     @relation("VendorProducts", fields: [vendorId], references: [id])
+  category    String?
+  stock       Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  orderItems  OrderItem[]
+}
+
+model FarmerProduct {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  price       Float
+  images      String[]
+  farmerId    String
+  farmer      User     @relation(fields: [farmerId], references: [id])
+  quantity    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Order {
+  id              String         @id @default(cuid())
+  studentId       String
+  student         User           @relation("StudentOrders", fields: [studentId], references: [id])
+  vendorId        String
+  vendor          User           @relation("VendorOrders", fields: [vendorId], references: [id])
+  riderId         String?
+  rider           User?          @relation("RiderOrders", fields: [riderId], references: [id])
+  status          OrderStatus    @default(PENDING)
+  totalAmount     Float
+  items           OrderItem[]
+  statusHistory   OrderStatusHistory[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Float
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id])
+  status    OrderStatus
+  createdAt DateTime    @default(now())
+}
+
+model HealthTip {
+  id        String            @id @default(cuid())
+  category  HealthTipCategory
+  tip       String
+  active    Boolean           @default(true)
+  createdAt DateTime          @default(now())
+  reminders StudentReminder[]
+}
+
+model StudentReminder {
+  id           String    @id @default(cuid())
+  studentId    String
+  student      User      @relation(fields: [studentId], references: [id])
+  reminderTime String
+  lastSent     DateTime?
+  active       Boolean   @default(true)
+  healthTipId  String?
+  healthTip    HealthTip? @relation(fields: [healthTipId], references: [id])
+}
+
+model PresenceStatus {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id])
+  status      String   @default("offline") // online, idle, offline
+  lastSeen    DateTime @default(now())
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  userId    String
+  amount    Float
+  type      String   // DEPOSIT, WITHDRAWAL, PAYMENT, EARNING
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+}
